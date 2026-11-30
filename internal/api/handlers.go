@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/samur005/qwdtt-router-client/internal/connection"
+	"github.com/samur005/qwdtt-router-client/internal/logs"
 	"github.com/samur005/qwdtt-router-client/internal/platform/keenetic"
 	"github.com/samur005/qwdtt-router-client/internal/profiles"
 	"github.com/samur005/qwdtt-router-client/internal/routing"
@@ -564,26 +565,45 @@ func (s *Server) handleRulesDelete(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, http.StatusOK, map[string]any{"ok": true})
 }
 
-func (s *Server) handleStatistics(w http.ResponseWriter, r *http.Request) {
-	snap := s.stats.Snapshot()
-	st := s.mgr.Snapshot()
-	writeJSON(w, r, http.StatusOK, map[string]any{
-		"bytesIn":        snap.BytesIn,
-		"bytesOut":       snap.BytesOut,
-		"packetsIn":      snap.PacketsIn,
-		"packetsOut":     snap.PacketsOut,
-		"reconnects":     snap.Reconnects,
-		"uptimeSeconds":  snap.UptimeSeconds,
-		"since":          snap.Since,
-		"connectionState": st.State,
-	})
-}
 
 func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 	src := r.URL.Query().Get("source")
-	ents := s.log.Recent(200, src)
+	level := r.URL.Query().Get("level")
+	limit := 200
+	if v, err := parseQueryInt(r.URL.Query().Get("limit")); err == nil && v > 0 && v < 2000 {
+		limit = v
+	}
+	ents := s.log.Recent(limit, src)
+	if level != "" {
+		var filtered []logs.Entry
+		for _, e := range ents {
+			if string(e.Level) == level {
+				filtered = append(filtered, e)
+			}
+		}
+		ents = filtered
+	}
 	writeJSON(w, r, http.StatusOK, items(ents))
 }
+
+func parseQueryInt(s string) (int, error) {
+	if s == "" {
+		return 0, errEmpty
+	}
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0, errEmpty
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n, nil
+}
+
+var errEmpty = errInt
+var errInt = errString("bad int")
+type errString string
+func (e errString) Error() string { return string(e) }
 
 func (s *Server) handleLogsRaw(w http.ResponseWriter, r *http.Request) {
 	src := r.URL.Query().Get("source")

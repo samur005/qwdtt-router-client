@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stop the service and roll back ONLY QWDTT_* rules before the binary is removed.
+if [ -x /opt/etc/init.d/S99qwdtt-router ]; then
+	/opt/etc/init.d/S99qwdtt-router stop >/dev/null 2>&1 || true
+fi
+if [ -x /opt/sbin/qwdtt-router ]; then
+	/opt/sbin/qwdtt-router rollback -data-dir /opt/etc/qwdtt-router >/dev/null 2>&1 || true
+fi
+exit 0

@@ -470,7 +470,54 @@ Query: `?interface=br0|br1`, `?source=`.
 
 Любое успешное изменение правил в CONNECTED/DEGRADED применяет firewall/ipset без рестарта core. Сбой apply — `500` + попытка отката **только** последнего дельта-набора своих правил, соединение не рвётся намеренно.
 
+## 9.1. `/api/v1/routing/presets`
+
+Готовые и пользовательские пресеты маршрутизации. Пресет материализуется в правила `routing-engine` (CIDR и/или `selector.type=domainList`) и, для доменов, в список dns-manager для синхронизации `QWDTT_DOM_VPN` / `QWDTT_DOM_DIRECT`.
+
+Встроенные пресеты (удалить их нельзя, только включить/выключить):
+
+| id | Действие | Содержимое |
+|---|---|---|
+| `local-private-direct` | `direct` | RFC1918 `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` и link-local `169.254.0.0/16` |
+| `ru-gov-direct` | `direct` | Госуслуги, ФНС, mos.ru, ЦБ, Почта России, РЖД, СФР и соседние госдомены |
+| `ru-banks-direct` | `direct` | Сбер, Т-Банк / Тинькофф, ВТБ, Альфа, Газпромбанк, Райффайзен, Ozon Финансы, ЮMoney, СБП (НСПК) |
+| `ru-services-direct` | `direct` | Яндекс, VK, MAX, Mail.ru, Ozon, Wildberries, Avito, Кинопоиск, 2GIS, Rutube, Дзен |
+| `ru-whitelist-direct` | `direct` | Единый белый список ключевых сервисов из списков выше — одним переключателем |
+
+### `GET /api/v1/routing/presets`
+
+`{ "items": [ { "id", "name", "description", "action", "kind", "enabled", "priority", "cidrs", "domains", "sourceUrl", "editable" } ], "total": N }`
+
+### `POST /api/v1/routing/presets/{id}/enable` / `POST …/disable`
+
+Или `PATCH /api/v1/routing/presets/{id}` с `{ "enabled": true }`. Идемпотентно: повторное включение пересобирает правила пресета, чужие правила не трогает.
+
+### `POST /api/v1/routing/presets/import`
+
+Импорт своего списка доменов и/или CIDR:
+
+```json
+{
+  "name": "Мой список",
+  "action": "direct",
+  "text": "example.com\n10.8.0.0/24",
+  "url": "https://example.com/list.txt",
+  "enable": true
+}
+```
+
+Достаточно `text` или `url` (plain text, по строке домен или CIDR, комментарии `#`, опционально первая строка `action: vpn|direct`, формат hosts `0.0.0.0 domain`). `action`: `direct` или `vpn`. Успех `201` создаёт пресет `kind=custom`. Встроенные id этим методом не перезаписываются.
+
+### `POST /api/v1/routing/presets/{id}/refresh`
+
+Повторно скачивает `sourceUrl` у своего пресета и заменяет содержимое.
+
+### `DELETE /api/v1/routing/presets/{id}`
+
+Только `kind=custom`. Встроенные — `403 forbidden`.
+
 ## 10. `/api/v1/dns`
+
 
 ```json
 {
@@ -627,7 +674,7 @@ Query: `?source=app|audit|core`, `?level=info|warn|error`, `?limit=200`, `?befor
 | Profiles | `/profiles`, `/profiles/import` |
 | Servers | `/servers`, `/servers/{id}/hashes` |
 | Devices | `/devices`, `/devices/scan` |
-| Routing | `/routing`, `/routing/mode`, `/routing/rules` |
+| Routing | `/routing`, `/routing/mode`, `/routing/rules`, `/routing/presets`, `/routing/presets/import` |
 | DNS | `/dns`, `/dns/lists`, `/dns/resolved` |
 | Logs | `/logs`, `/logs/raw` |
 | Settings | `/settings`, `/auth/password` |

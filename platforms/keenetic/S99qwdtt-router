@@ -1,0 +1,105 @@
+#!/bin/sh
+# /opt/etc/init.d/S99qwdtt-router — autostart for Entware (not S99qwdtt).
+# start|stop|restart|status|reload
+
+NAME=qwdtt-router
+BIN=/opt/sbin/qwdtt-router
+DATA=/opt/etc/qwdtt-router
+PIDFILE=/opt/var/run/qwdtt-router.pid
+LOGDIR=/opt/var/log
+LOG=$LOGDIR/qwdtt-router.log
+BIND=${QWDTT_BIND:-127.0.0.1:8787}
+
+rotate_log() {
+	[ -f "$LOG" ] || return 0
+	size=$(wc -c < "$LOG" 2>/dev/null || echo 0)
+	# 1 MiB cap, keep one previous file (architecture: 2×1 MiB)
+	if [ "$size" -gt 1048576 ]; then
+		mv -f "$LOG" "$LOG.1" 2>/dev/null || true
+	fi
+}
+
+wait_ready() {
+	i=0
+	while [ $i -lt 60 ]; do
+		[ -d /opt ] && [ -e /dev/net/tun ] || { i=$((i+1)); sleep 1; continue; }
+		# br0 may appear a few seconds after boot
+		if ip link show br0 >/dev/null 2>&1; then
+			return 0
+		fi
+		i=$((i+1))
+		sleep 1
+	done
+	# proceed anyway: process can start and wait for connect
+	return 0
+}
+
+start() {
+	if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+		echo "$NAME already running"
+		return 0
+	fi
+	mkdir -p /opt/var/run "$LOGDIR" "$DATA"
+	rotate_log
+	wait_ready
+	if [ ! -x "$BIN" ]; then
+		echo "$BIN not found" >&2
+		return 1
+	fi
+	# Bind localhost by default; set QWDTT_BIND to a br0 address to reach the UI from LAN.
+	QWDTT_DATA_DIR="$DATA" "$BIN" serve -data-dir "$DATA" -bind "$BIND" >>"$LOG" 2>&1 &
+	echo $! > "$PIDFILE"
+	echo "$NAME started, pid $(cat "$PIDFILE")"
+}
+
+stop() {
+	if [ ! -f "$PIDFILE" ]; then
+		echo "$NAME not running"
+		return 0
+	fi
+	pid=$(cat "$PIDFILE")
+	if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+		kill -TERM "$pid" 2>/dev/null
+		n=0
+		while [ $n -lt 20 ] && kill -0 "$pid" 2>/dev/null; do
+			sleep 1
+			n=$((n+1))
+		done
+		if kill -0 "$pid" 2>/dev/null; then
+			# last resort, only our pid
+			kill -KILL "$pid" 2>/dev/null || true
+		fi
+	fi
+	rm -f "$PIDFILE"
+	# safety: drop only our rules if the process could not roll back
+	[ -x "$BIN" ] && "$BIN" rollback -data-dir "$DATA" >>"$LOG" 2>&1 || true
+	echo "$NAME stopped"
+}
+
+status() {
+	if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+		echo "$NAME is running, pid $(cat "$PIDFILE")"
+		return 0
+	fi
+	echo "$NAME is not running"
+	return 1
+}
+
+reload() {
+	if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+		[ -x "$BIN" ] && "$BIN" netfilter-restore -data-dir "$DATA" || true
+		echo "$NAME rules restored"
+		return 0
+	fi
+	echo "$NAME is not running"
+	return 1
+}
+
+case "$1" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop; start ;;
+	status) status ;;
+	reload) reload ;;
+	*) echo "Usage: $0 {start|stop|restart|status|reload}" >&2; exit 1 ;;
+esac

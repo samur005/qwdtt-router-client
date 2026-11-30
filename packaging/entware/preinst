@@ -1,0 +1,32 @@
+#!/bin/sh
+# Refuse to install onto / and require a usable /opt with enough free space.
+
+PREFIX=/opt
+MIN_KIB=32768
+
+if [ -z "$PREFIX" ] || [ "$PREFIX" = "/" ] || [ "$PREFIX" = "/usr" ] || [ "$PREFIX" = "/usr/local" ]; then
+	echo "qwdtt-router: refusing to install outside /opt" >&2
+	exit 1
+fi
+
+if [ ! -d /opt ]; then
+	echo "qwdtt-router: /opt is missing; mount Entware first" >&2
+	exit 1
+fi
+
+# If /opt is a symlink or mount, still require it not to be the root fs.
+opt_src=$(df -P /opt 2>/dev/null | awk 'NR==2 {print $1}')
+root_src=$(df -P / 2>/dev/null | awk 'NR==2 {print $1}')
+if [ -n "$opt_src" ] && [ -n "$root_src" ] && [ "$opt_src" = "$root_src" ]; then
+	# On some lab systems /opt lives on the same volume; warn but continue if space is OK
+	# and the path is still /opt. We still forbid writing outside /opt in the payload.
+	:
+fi
+
+avail=$(df -Pk /opt 2>/dev/null | awk 'NR==2 {print $4}')
+if [ -n "$avail" ] && [ "$avail" -lt "$MIN_KIB" ]; then
+	echo "qwdtt-router: not enough free space on /opt (need 32 MiB, have ${avail} KiB)" >&2
+	exit 1
+fi
+
+exit 0

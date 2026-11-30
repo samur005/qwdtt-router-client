@@ -3,6 +3,7 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 jobs:
@@ -56,3 +57,29 @@ jobs:
           go build -trimpath -ldflags="-s -w" -o /tmp/qwdtt-build/qwdtt-router-${{ matrix.suffix }} ./cmd/qwdtt-router
           file /tmp/qwdtt-build/qwdtt-router-${{ matrix.suffix }}
           (command -v readelf >/dev/null && readelf -h /tmp/qwdtt-build/qwdtt-router-${{ matrix.suffix }} && readelf -d /tmp/qwdtt-build/qwdtt-router-${{ matrix.suffix }}) || true
+
+  ipk:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build Entware ipk
+        run: scripts/build-ipk.sh
+      - name: upload ipk
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwdtt-router-ipk
+          path: |
+            /tmp/qwdtt-ipk/*.ipk
+            /tmp/qwdtt-ipk/SHA256SUMS
+      - name: release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            /tmp/qwdtt-ipk/*.ipk
+            /tmp/qwdtt-ipk/SHA256SUMS
+          generate_release_notes: true

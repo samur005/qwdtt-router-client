@@ -27,9 +27,10 @@ type applied struct {
 
 // Backend applies and rolls back only QWDTT_* rules.
 type Backend struct {
-	Runner Runner
-	log    func(string)
-	last   applied
+	Runner    Runner
+	log       func(string)
+	last      applied
+	StateFile string
 }
 
 func NewBackend(r Runner) *Backend {
@@ -170,15 +171,19 @@ func (b *Backend) Apply(ctx context.Context, p Policy) error {
 func (b *Backend) Rollback(ctx context.Context) error {
 	var errs []string
 	// Best-effort delete of jumps and chains.
+	b.RollbackDNS(ctx)
+	RollbackIPSets(ctx, b.Runner)
 	for _, hook := range []string{"PREROUTING", "FORWARD", "OUTPUT"} {
 		_, _, _ = b.Runner.Run(ctx, "iptables", "-t", "mangle", "-D", hook, "-j", "QWDTT_MARK")
 		_, _, _ = b.Runner.Run(ctx, "iptables", "-t", "filter", "-D", hook, "-j", "QWDTT_LAN")
 	}
-	for _, c := range []string{"QWDTT_MARK", "QWDTT_BYPASS", "QWDTT_LAN"} {
+	for _, c := range []string{"QWDTT_MARK", "QWDTT_BYPASS", "QWDTT_LAN", "QWDTT_PRE", "QWDTT_DNS", "QWDTT_SRC_VPN"} {
 		_, _, _ = b.Runner.Run(ctx, "iptables", "-t", "mangle", "-F", c)
 		_, _, _ = b.Runner.Run(ctx, "iptables", "-t", "mangle", "-X", c)
 		_, _, _ = b.Runner.Run(ctx, "iptables", "-t", "filter", "-F", c)
 		_, _, _ = b.Runner.Run(ctx, "iptables", "-t", "filter", "-X", c)
+		_, _, _ = b.Runner.Run(ctx, "iptables", "-t", "nat", "-F", c)
+		_, _, _ = b.Runner.Run(ctx, "iptables", "-t", "nat", "-X", c)
 	}
 	// delete rules that mention our marks/tables from last apply, plus known prefs
 	for _, pref := range []string{"25090", "25100"} {
@@ -194,6 +199,9 @@ func (b *Backend) Rollback(ctx context.Context) error {
 		_, _, _ = b.Runner.Run(ctx, "ip", "route", "flush", "table", fmt.Sprintf("%d", b.lastTable()))
 	}
 	b.last = applied{}
+	if b.StateFile != "" {
+		_ = MarkStateInactive(b.StateFile)
+	}
 	if len(errs) > 0 {
 		return fmt.Errorf("%s", strings.Join(errs, "; "))
 	}
@@ -248,6 +256,13 @@ func (b *Backend) EnsureApply(ctx context.Context, p Policy) (Slot, error) {
 	}
 	if err := b.Apply(ctx, p); err != nil {
 		return Slot{}, err
+	}
+	if b.StateFile != "" {
+		_ = b.SaveState(b.StateFile, NetworkState{
+			Table: p.Slot.Table, Mark: p.Slot.Mark, Fwmark: p.Slot.MarkHex(),
+			TUN: p.TUN, TUNAddr: p.TUNAddr, MTU: p.MTU,
+			Endpoints: p.EndpointHosts, Active: true,
+		})
 	}
 	return p.Slot, nil
 }

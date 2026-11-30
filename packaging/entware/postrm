@@ -1,0 +1,5 @@
+#!/bin/sh
+# Best-effort leftover cleanup of our hook if the package is fully removed.
+# Keep /opt/etc/qwdtt-router (profiles, settings) unless the user deletes it.
+rm -f /opt/var/run/qwdtt-router.pid
+exit 0

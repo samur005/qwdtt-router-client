@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>qWDTT Router Client</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect rx='8' width='32' height='32' fill='%231c3d3a'/%3E%3Cpath d='M8 18c4-8 12-8 16 0' fill='none' stroke='%23e8b86d' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='20' r='2.2' fill='%23e8b86d'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div id="auth" class="auth" hidden>
+    <div class="card auth-card">
+      <p class="eyebrow">Локальный веб-интерфейс</p>
+      <h1>qWDTT Router Client</h1>
+      <p class="lead" id="auth-lead">Вход в панель управления туннелем на этом роутере.</p>
+      <form id="auth-form">
+        <label>Пароль<input type="password" id="auth-password" autocomplete="current-password" required minlength="8"></label>
+        <label id="auth-password2-wrap" hidden>Повтор пароля<input type="password" id="auth-password2" minlength="8"></label>
+        <button type="submit" class="btn primary" id="auth-submit">Войти</button>
+        <p class="error" id="auth-error" hidden></p>
+      </form>
+      <p class="fine">Адрес этой панели: LAN-интерфейс роутера, порт 8787. Это <strong>не</strong> интерфейс KeeneticOS.</p>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <header class="top">
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Меню">☰</button>
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <div>
+          <strong>qWDTT Router Client</strong>
+          <span class="tag">локальная панель</span>
+        </div>
+      </div>
+      <div class="top-status" id="top-status">—</div>
+    </header>
+    <div class="shell">
+      <nav class="side" id="side">
+        <a href="#/dashboard" data-page="dashboard">Обзор</a>
+        <a href="#/profiles" data-page="profiles">Профили</a>
+        <a href="#/servers" data-page="servers">Серверы</a>
+        <a href="#/devices" data-page="devices">Устройства</a>
+        <a href="#/routing" data-page="routing">Маршрутизация</a>
+        <a href="#/dns" data-page="dns">DNS</a>
+        <a href="#/logs" data-page="logs">Журнал</a>
+        <a href="#/settings" data-page="settings">Настройки</a>
+        <button type="button" class="btn ghost" id="logout">Выйти</button>
+      </nav>
+      <main id="main" class="main"></main>
+    </div>
+    <footer class="foot">
+      Отдельный локальный Web UI клиента qWDTT (<span id="origin-label"></span>). Не является интерфейсом KeeneticOS и не выдаёт себя за него.
+    </footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+#!/bin/sh
+mkdir -p /opt/etc/qwdtt-router /opt/etc/init.d /opt/etc/ndm/netfilter.d /opt/var/run /opt/var/log
+chmod 750 /opt/etc/qwdtt-router 2>/dev/null || true
+chmod 755 /opt/etc/init.d/S99qwdtt-router /opt/etc/ndm/netfilter.d/100-qwdtt-router.sh /opt/sbin/qwdtt-router 2>/dev/null || true
+# Do not start automatically here: autostart is controlled by settings and S99.
+echo "qwdtt-router: installed. Start with /opt/etc/init.d/S99qwdtt-router start"
+echo "qwdtt-router: local UI http://<lan-ip>:8787 (not the KeeneticOS UI)"
+exit 0
