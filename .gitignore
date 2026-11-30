@@ -1,0 +1,31 @@
+# Build artifacts
+/bin/
+/dist/
+/out/
+/build/
+/coverage/
+*.ipk
+*.apk
+*.tar.gz
+*.zip
+qwdtt
+qwdtt-client
+wdttd
+
+# Go
+vendor/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Local research checkouts and secrets (never commit)
+/qwdtt-research/
+*.pem
+*.key
+.env
+.env.*
