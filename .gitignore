@@ -8,9 +8,11 @@
 *.apk
 *.tar.gz
 *.zip
-qwdtt
-qwdtt-client
-wdttd
+/qwdtt
+/qwdtt-client
+/wdttd
+/qwdtt-router
+/qwdtt-router-linux-*
 
 # Go
 vendor/
@@ -23,8 +25,9 @@ vendor/
 .DS_Store
 Thumbs.db
 
-# Local research checkouts and secrets (never commit)
+# Local research checkouts, local data and secrets (never commit)
 /qwdtt-research/
+tmp-data/
 *.pem
 *.key
 .env

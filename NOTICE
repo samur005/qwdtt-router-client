@@ -1,0 +1,28 @@
+qWDTT Router Client
+Copyright (C) 2026 samur005 and contributors
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+This product includes software derived from the following GPL-3.0 works:
+
+  * SpaceNeuroX/qwdtt-openwrt
+    https://github.com/SpaceNeuroX/qwdtt-openwrt
+    commit 1d350b54976ef933e906ebfb978a3d0f0cb1c2a3 (tag v1.0.2)
+    The client datapath in internal/core/datapath is adapted from the
+    upstream client/ tree (package renamed from main, library Start API
+    added, OpenWrt policy routing made optional so Keenetic can apply its
+    own reserved table/mark set). 32-bit atomic alignment of
+    StreamCredentialsCache was tightened for MIPS/ARMv7.
+
+  * code2fingers/qwdtt-openwrt
+    https://github.com/code2fingers/qwdtt-openwrt
+    commit 3296c0f1c9ae8b295fd3d61b10e23a9e40f254fa (tag v1.3.0)
+    Used as a reference for the userspace WireGuard path and confirmed
+    URI/link formats. No keys from that repository are included.
+
+Code under PolyForm Noncommercial licenses (including LucX panel files)
+and repositories without a declared license (including SemerDevLab/
+qWDTT_Server_Keenetic) was not copied into this tree.

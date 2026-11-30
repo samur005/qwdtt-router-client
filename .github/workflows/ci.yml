@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test -count=1 ./...
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            suffix: linux-amd64
+          - goos: linux
+            goarch: mipsle
+            gomips: softfloat
+            suffix: linux-mipsle
+          - goos: linux
+            goarch: arm
+            goarm: "7"
+            suffix: linux-armv7
+          - goos: linux
+            goarch: arm64
+            suffix: linux-arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: static build
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GOMIPS: ${{ matrix.gomips }}
+          GOARM: ${{ matrix.goarm }}
+        run: |
+          mkdir -p /tmp/qwdtt-build
+          go build -trimpath -ldflags="-s -w" -o /tmp/qwdtt-build/qwdtt-router-${{ matrix.suffix }} ./cmd/qwdtt-router
+          file /tmp/qwdtt-build/qwdtt-router-${{ matrix.suffix }}
+          (command -v readelf >/dev/null && readelf -h /tmp/qwdtt-build/qwdtt-router-${{ matrix.suffix }} && readelf -d /tmp/qwdtt-build/qwdtt-router-${{ matrix.suffix }}) || true
