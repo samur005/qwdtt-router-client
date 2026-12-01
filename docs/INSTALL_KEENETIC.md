@@ -10,16 +10,31 @@
 curl -fsSL https://raw.githubusercontent.com/samur005/qwdtt-router-client/main/scripts/install-keenetic.sh | sh
 ```
 
-Скрипт (`scripts/install-keenetic.sh`) — POSIX `/bin/sh`, рассчитан на BusyBox `ash`. Он:
+Интерактивное меню управления (из SSH; ввод идёт с `/dev/tty`, поэтому работает и через `curl | sh`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/samur005/qwdtt-router-client/main/scripts/qwdtt-menu.sh | sh
+```
+
+После установки то же меню запускается локально:
+
+```sh
+qwdtt-menu
+```
+
+Пункты: 1 установка/обновление, 2 статус и URL Web UI, 3 старт/рестарт, 4 стоп с откатом `QWDTT_*`, 5 логи, 6 смена `QWDTT_BIND`, 7 сброс пароля панели, 8 rollback только своих правил, 9 удалить пакет (конфиги сохранить), 10 полностью удалить всё (подтверждение `y/N`), 0 выход. Без меню: `qwdtt-menu install|status|stop|reset-password|uninstall|purge`.
+
+Скрипт установки (`scripts/install-keenetic.sh`) — POSIX `/bin/sh`, рассчитан на BusyBox `ash`. Он:
 
 - проверяет `/opt/bin/opkg` и свободное место на `/opt` (ничего не пишет в `/`, временные файлы только в `/opt/tmp`);
 - определяет архитектуру по `opkg print-architecture` (`mipsel-3.4_kn`, `armv7-3.2`, `aarch64-3.10`);
 - берёт последний GitHub Release (или `QWDTT_VERSION`), скачивает `.ipk` и `SHA256SUMS`, проверяет сумму через BusyBox `sha256sum -c`;
 - ставит или обновляет пакет через `opkg install`;
-- обновляет `/opt/etc/init.d/S99qwdtt-router` (подхват `service.env` и команда `reset-password` — это нужно и для уже выпущенного `v0.3.0`);
+- обновляет `/opt/etc/init.d/S99qwdtt-router` (подхват `service.env` и команда `reset-password`);
+- ставит интерактивное меню в `/opt/bin/qwdtt-menu`;
 - сам определяет IPv4 `br0`, записывает `QWDTT_BIND` в `/opt/etc/qwdtt-router/service.env` (если файла ещё нет), запускает сервис и печатает URL панели.
 
-Необязательные переменные: `QWDTT_VERSION=0.3.0`, `QWDTT_BIND=192.168.10.1:8787`, `QWDTT_ARCH=mipsel-3.4_kn`.
+Необязательные переменные: `QWDTT_VERSION=0.3.1`, `QWDTT_BIND=192.168.10.1:8787`, `QWDTT_ARCH=mipsel-3.4_kn`.
 
 Если `curl` нет, скачайте скрипт через `wget` и запустите его как файл (так надёжнее, чем `wget -O- | sh`, если `wget` читает stdin):
 
@@ -58,16 +73,16 @@ iptables-save > /opt/tmp/iptables.before
 Проверка контрольной суммы (BusyBox `sha256sum` не понимает `--ignore-missing`, поэтому проверяйте одну строку своего файла либо кладите рядом только нужный `.ipk`):
 
 ```sh
-grep "  qwdtt-router_0.3.0-1_mipsel-3.4_kn.ipk$" SHA256SUMS | sha256sum -c -
+grep "  qwdtt-router_0.3.1-1_mipsel-3.4_kn.ipk$" SHA256SUMS | sha256sum -c -
 ```
 
 ## 3. Установка
 
 ```sh
-opkg install ./qwdtt-router_0.3.0-1_mipsel-3.4_kn.ipk
+opkg install ./qwdtt-router_0.3.1-1_mipsel-3.4_kn.ipk
 # preinst откажется ставить пакет, если на /opt меньше 32 МиБ или цель не /opt
 # обновление поверх уже установленной версии:
-# opkg install --force-reinstall ./qwdtt-router_0.3.0-1_mipsel-3.4_kn.ipk
+# opkg install --force-reinstall ./qwdtt-router_0.3.1-1_mipsel-3.4_kn.ipk
 ```
 
 Адрес панели задаётся в `/opt/etc/qwdtt-router/service.env` и переживает перезагрузку роутера (init-скрипт подхватывает этот файл при старте). По умолчанию без файла процесс слушает `127.0.0.1:8787`. Чтобы открыть панель с LAN, укажите адрес `br0` (на эталоне KN-1913 это `192.168.10.1`):
@@ -84,7 +99,7 @@ chmod 600 /opt/etc/qwdtt-router/service.env
 
 Разовый запуск без правки файла: `QWDTT_BIND=192.168.10.1:8787 /opt/etc/init.d/S99qwdtt-router restart`. Не слушайте WAN (`eth3`). Откройте `http://192.168.10.1:8787` и задайте пароль панели.
 
-Пакет `v0.3.0` ещё содержит init-скрипт без `service.env` и `reset-password`. Однострочный установщик подменяет `/opt/etc/init.d/S99qwdtt-router` актуальной копией с `main`. Если ставили `.ipk` вручную, скачайте тот же файл из репозитория и замените init-скрипт, либо пропишите `QWDTT_BIND` в команде запуска, как раньше.
+Пакет `v0.3.0` Entware `opkg` отклонял (`Malformed package file`): внешний `.ipk` был собран как Debian `ar`, а не gzip-tar. Используйте **`v0.3.1`** или однострочный установщик / `qwdtt-menu`. В `v0.3.1` уже есть актуальный `S99qwdtt-router` (`service.env`, `reset-password`) и `/opt/bin/qwdtt-menu`.
 
 ## 4. Проверка после запуска
 
@@ -123,6 +138,12 @@ rm -f /opt/etc/qwdtt-router/auth.json \
       /opt/etc/qwdtt-router/auth.json.tmp.* \
       /opt/etc/qwdtt-router/backups/auth.json.*
 /opt/etc/init.d/S99qwdtt-router start
+```
+
+Полное удаление всего, включая профили (с подтверждением `y/N`), удобнее через меню, пункт **10**, либо:
+
+```sh
+qwdtt-menu purge
 ```
 
 ## 6. Полное удаление и rollback

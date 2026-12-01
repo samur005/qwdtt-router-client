@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
-- Однострочная установка на Keenetic: `scripts/install-keenetic.sh` (`curl … | sh`).
-- Init `S99qwdtt-router` читает `/opt/etc/qwdtt-router/service.env`, чтобы `QWDTT_BIND` сохранялся после перезагрузки.
-- Сброс пароля Web UI: `/opt/etc/init.d/S99qwdtt-router reset-password` (профили и маршруты не удаляются).
+- Формат Entware `.ipk` исправлен: внешний архив — gzip-tar (`./debian-binary`, `./data.tar.gz`, `./control.tar.gz`), не Debian `ar`. Пакет `v0.3.0` Entware `opkg` отклонял (`Malformed package file`).
+- Интерактивное меню `scripts/qwdtt-menu.sh`, ставится в `/opt/bin/qwdtt-menu` (установка, статус, bind, сброс пароля, удаление и полное удаление).
+- Init `S99qwdtt-router` читает `/opt/etc/qwdtt-router/service.env`, команда `reset-password` входит в пакет.
+- Однострочная установка: `scripts/install-keenetic.sh` (`curl … | sh`).
 
 ## 0.3.0 — Этап 3 (KeeneticOS / Entware)
 

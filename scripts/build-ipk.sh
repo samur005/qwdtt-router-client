@@ -1,11 +1,17 @@
 #!/bin/sh
 # Build Entware .ipk packages for Keenetic (mipsel-3.4_kn, armv7-3.2, aarch64-3.10).
 # Output goes to /tmp/qwdtt-ipk (or $OUTDIR). Binaries and .ipk are never committed.
+#
+# Entware / OpenWrt opkg does NOT accept a Debian `ar` archive. The .ipk must be
+# a gzip-compressed GNU/ustar tar containing:
+#   ./debian-binary  ./data.tar.gz  ./control.tar.gz
+# (same layout as packages on https://bin.entware.net/). Inner tarballs use the
+# same format, numeric 0:0 owners, no pax headers, paths starting with ./.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 OUTDIR=${OUTDIR:-/tmp/qwdtt-ipk}
-VERSION=${VERSION:-0.3.0}
+VERSION=${VERSION:-0.3.1}
 PKGVER=${PKGVER:-${VERSION}-1}
 WORKDIR=${WORKDIR:-/tmp/qwdtt-ipk-build}
 
@@ -15,16 +21,73 @@ die() { echo "build-ipk: $*" >&2; exit 1; }
 
 need() { command -v "$1" >/dev/null 2>&1 || die "missing tool: $1"; }
 need go
-need ar
 need tar
 need gzip
 need sha256sum
 need file
 
+# GNU tar flags that match official Entware ipk members (magic "ustar  ").
+TAR_FMT="--format=gnu --owner=0 --group=0 --numeric-owner"
+
 mkdir -p "$OUTDIR" "$WORKDIR"
 rm -rf "$WORKDIR"/*
 # do not wipe OUTDIR entirely if the caller keeps other files; replace our products
 rm -f "$OUTDIR"/qwdtt-router_*.ipk "$OUTDIR"/SHA256SUMS
+
+# Make a gzip GNU tar of the named members, with ./ prefixes like official ipk.
+pack_gnu_gz() {
+	_dir=$1
+	_out=$2
+	shift 2
+	# shellcheck disable=SC2086
+	tar $TAR_FMT -C "$_dir" -czf "$_out" "$@"
+}
+
+verify_ipk() {
+	_ipk=$1
+	_desc=$(file "$_ipk")
+	printf '%s\n' "$_desc" | grep -qi 'gzip compressed' || die "$_ipk is not gzip compressed (Entware opkg needs a tar.gz ipk); got: $_desc"
+	printf '%s\n' "$_desc" | grep -qi 'ar archive' && die "$_ipk is an ar archive; Entware opkg rejects that (pkg_init_from_file: Malformed package file)"
+
+	_list=$(tar -tzf "$_ipk") || die "$_ipk is not a valid gzip tar"
+	for _m in ./debian-binary ./data.tar.gz ./control.tar.gz; do
+		printf '%s\n' "$_list" | grep -qx "$_m" || die "$_ipk missing $_m; contents:\n$_list"
+	done
+	_extra=$(printf '%s\n' "$_list" | grep -v -e '^\./debian-binary$' -e '^\./data.tar.gz$' -e '^\./control.tar.gz$' -e '^\./$' || true)
+	if [ -n "$_extra" ]; then
+		die "$_ipk has unexpected members:\n$_extra"
+	fi
+
+	_chk=$WORKDIR/verify-$(basename "$_ipk")
+	rm -rf "$_chk"
+	mkdir -p "$_chk"
+	tar -xzf "$_ipk" -C "$_chk"
+	[ -f "$_chk/debian-binary" ] || die "$_ipk: debian-binary not extracted as ./debian-binary"
+	grep -qx '2.0' "$_chk/debian-binary" || die "$_ipk: debian-binary is not 2.0"
+
+	echo "--- control.tar.gz ---"
+	tar -tvzf "$_chk/control.tar.gz"
+	tar -xzOf "$_chk/control.tar.gz" ./control | grep -q '^Package: qwdtt-router' || die "$_ipk: control missing Package"
+	# Pax extended headers would show as type x/g or ./PaxHeaders*
+	if tar -tvzf "$_chk/control.tar.gz" | grep -q 'PaxHeader'; then
+		die "$_ipk: control.tar.gz contains pax headers (opkg may reject them)"
+	fi
+
+	echo "--- data.tar.gz ---"
+	tar -tvzf "$_chk/data.tar.gz"
+	if tar -tvzf "$_chk/data.tar.gz" | grep -q 'PaxHeader'; then
+		die "$_ipk: data.tar.gz contains pax headers (opkg may reject them)"
+	fi
+	# Payload must live under ./opt only (plus the root ./ entry).
+	_bad=$(tar -tzf "$_chk/data.tar.gz" | grep -v -e '^\./$' -e '^\./opt$' -e '^\./opt/' || true)
+	if [ -n "$_bad" ]; then
+		die "$_ipk: data.tar.gz escapes /opt:\n$_bad"
+	fi
+	tar -tzf "$_chk/data.tar.gz" | grep -qx './opt/sbin/qwdtt-router' || die "$_ipk: missing ./opt/sbin/qwdtt-router"
+	tar -tzf "$_chk/data.tar.gz" | grep -qx './opt/etc/init.d/S99qwdtt-router' || die "$_ipk: missing S99qwdtt-router"
+	tar -tzf "$_chk/data.tar.gz" | grep -qx './opt/bin/qwdtt-menu' || die "$_ipk: missing ./opt/bin/qwdtt-menu"
+	rm -rf "$_chk"
+}
 
 build_one() {
 	goos=$1
@@ -45,6 +108,7 @@ build_one() {
 	stage="$WORKDIR/stage-$suffix"
 	rm -rf "$stage"
 	mkdir -p "$stage/opt/sbin" \
+		"$stage/opt/bin" \
 		"$stage/opt/etc/init.d" \
 		"$stage/opt/etc/ndm/netfilter.d" \
 		"$stage/opt/etc/qwdtt-router" \
@@ -54,6 +118,7 @@ build_one() {
 	install -m 0755 "$bin" "$stage/opt/sbin/qwdtt-router"
 	install -m 0755 "$ROOT/platforms/keenetic/S99qwdtt-router" "$stage/opt/etc/init.d/S99qwdtt-router"
 	install -m 0755 "$ROOT/platforms/keenetic/100-qwdtt-router.sh" "$stage/opt/etc/ndm/netfilter.d/100-qwdtt-router.sh"
+	install -m 0755 "$ROOT/scripts/qwdtt-menu.sh" "$stage/opt/bin/qwdtt-menu"
 
 	# Safety: payload must not contain paths outside /opt
 	if find "$stage" -mindepth 1 -maxdepth 1 ! -name opt | grep -q .; then
@@ -76,24 +141,22 @@ build_one() {
 	mkdir -p "$pkgdir"
 	printf '2.0\n' > "$pkgdir/debian-binary"
 
-	# GNU tar, numeric owners, root paths as ./opt and ./control
-	tar --owner=0 --group=0 --numeric-owner -C "$ctrl" -czf "$pkgdir/control.tar.gz" .
-	tar --owner=0 --group=0 --numeric-owner -C "$stage" -czf "$pkgdir/data.tar.gz" ./opt
+	# Inner tarballs: include the ./ directory entry, numeric 0:0, GNU format.
+	pack_gnu_gz "$ctrl" "$pkgdir/control.tar.gz" .
+	pack_gnu_gz "$stage" "$pkgdir/data.tar.gz" .
 
 	ipk="$OUTDIR/qwdtt-router_${PKGVER}_${entware_arch}.ipk"
-	# opkg expects an ar archive with debian-binary, control.tar.gz, data.tar.gz in that order
+	# Outer format: gzip GNU tar, NOT ar. Member order matches official Entware ipk.
 	rm -f "$ipk"
-	( cd "$pkgdir" && ar rc "$ipk" debian-binary control.tar.gz data.tar.gz )
+	pack_gnu_gz "$pkgdir" "$ipk" ./debian-binary ./data.tar.gz ./control.tar.gz
 
 	echo "wrote $ipk"
-	ar t "$ipk"
-	# structural check
-	ar p "$ipk" debian-binary | grep -qx '2.0' || die "debian-binary is not 2.0"
-	# list payload
-	echo "--- data.tar.gz ---"
-	tar -tzf "$pkgdir/data.tar.gz"
+	file "$ipk"
+	echo "--- outer tar ---"
+	tar -tvzf "$ipk"
 	echo "--- control ---"
 	tar -xzOf "$pkgdir/control.tar.gz" ./control
+	verify_ipk "$ipk"
 }
 
 # The three required Entware architectures:

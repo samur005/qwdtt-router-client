@@ -32,7 +32,13 @@
 curl -fsSL https://raw.githubusercontent.com/samur005/qwdtt-router-client/main/scripts/install-keenetic.sh | sh
 ```
 
-Скрипт сам определит архитектуру, поставит последний `.ipk`, пропишет `QWDTT_BIND` в `/opt/etc/qwdtt-router/service.env` (чтобы панель открывалась с LAN после перезагрузки) и выведет URL `http://<br0-ip>:8787`. Подробности, ручная установка и сброс пароля — в [docs/INSTALL_KEENETIC.md](docs/INSTALL_KEENETIC.md).
+Интерактивное меню (установка, статус, смена адреса панели, сброс пароля, удаление и полное удаление):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/samur005/qwdtt-router-client/main/scripts/qwdtt-menu.sh | sh
+```
+
+После установки меню доступно в SSH как `qwdtt-menu` (`/opt/bin/qwdtt-menu`). Подробности — в [docs/INSTALL_KEENETIC.md](docs/INSTALL_KEENETIC.md).
 
 ## Документация
 

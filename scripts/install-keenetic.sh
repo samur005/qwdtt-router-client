@@ -5,7 +5,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/samur005/qwdtt-router-client/main/scripts/install-keenetic.sh | sh
 #
 # Optional environment:
-#   QWDTT_VERSION   tag or semver (e.g. 0.3.0 or v0.3.0); default: latest GitHub release
+#   QWDTT_VERSION   tag or semver (e.g. 0.3.1 or v0.3.1); default: latest GitHub release
 #   QWDTT_BIND      persist as /opt/etc/qwdtt-router/service.env (e.g. 192.168.10.1:8787)
 #   QWDTT_ARCH      override detected Entware arch (mipsel-3.4_kn, armv7-3.2, aarch64-3.10)
 #   QWDTT_REPO      GitHub repo (default samur005/qwdtt-router-client)
@@ -154,7 +154,7 @@ install_qwdtt_router() {
 			fi
 		fi
 		if [ -z "$tag" ]; then
-			tag=v0.3.0
+			tag=v0.3.1
 			log "could not detect the latest release; falling back to $tag (set QWDTT_VERSION to override)"
 		fi
 	fi
@@ -163,7 +163,7 @@ install_qwdtt_router() {
 	case "$tag" in
 		v[0-9]*) ;;
 		[0-9]*) tag=v$tag ;;
-		*) die "refusing unexpected version value: $tag (set QWDTT_VERSION=0.3.0)" ;;
+		*) die "refusing unexpected version value: $tag (set QWDTT_VERSION=0.3.1)" ;;
 	esac
 	VER=${tag#v}
 	case "$VER" in
@@ -227,6 +227,22 @@ install_qwdtt_router() {
 		log "could not download the current S99qwdtt-router; leaving the packaged copy in place"
 	fi
 
+	# Interactive menu: always install/update /opt/bin/qwdtt-menu (also in 0.3.1+ ipk).
+	mkdir -p /opt/bin
+	menu_dest=/opt/bin/qwdtt-menu
+	menu_tmp=$WORKDIR/qwdtt-menu.sh
+	if try_download "$RAW_BASE/scripts/qwdtt-menu.sh" "$menu_tmp"; then
+		if grep -q qwdtt_menu_main "$menu_tmp" && sh -n "$menu_tmp"; then
+			cp "$menu_tmp" "$menu_dest"
+			chmod 755 "$menu_dest"
+			log "installed $menu_dest"
+		else
+			log "downloaded qwdtt-menu.sh failed checks; skipped"
+		fi
+	else
+		log "could not download qwdtt-menu.sh (you can install it later from the repo)"
+	fi
+
 	# --- persistent bind ---------------------------------------------------
 	envfile=/opt/etc/qwdtt-router/service.env
 	user_bind=${QWDTT_BIND:-}
@@ -281,6 +297,8 @@ install_qwdtt_router() {
 	log "Web UI: $UI_URL"
 	log "this is a separate local panel, not the KeeneticOS UI"
 	log "set a panel password on first open"
+	log "interactive menu: qwdtt-menu"
+	log "or: curl -fsSL https://raw.githubusercontent.com/${REPO}/main/scripts/qwdtt-menu.sh | sh"
 	log "start/stop: /opt/etc/init.d/S99qwdtt-router {start|stop|restart|status}"
 	if [ "$INIT_UPDATED" -eq 1 ] || grep -q reset-password /opt/etc/init.d/S99qwdtt-router 2>/dev/null; then
 		log "reset Web UI password (keeps profiles and routing):"
