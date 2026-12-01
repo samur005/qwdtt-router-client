@@ -172,8 +172,6 @@ const pages = {
     $("#btn-connect").onclick = () => actConnect();
     $("#btn-disconnect").onclick = () => actDisconnect();
   }
-  // FULL FILE CONTINUES WITH ALL ORIGINAL PAGES - THIS IS A PLACEHOLDER IN THIS CALL
-  // THE ACTUAL UPLOAD MUST USE THE COMPLETE LOCAL FILE CONTENT
 };
 
 boot();
