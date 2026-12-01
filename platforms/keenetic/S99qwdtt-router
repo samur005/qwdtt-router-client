@@ -1,13 +1,26 @@
 #!/bin/sh
 # /opt/etc/init.d/S99qwdtt-router — autostart for Entware (not S99qwdtt).
-# start|stop|restart|status|reload
+# start|stop|restart|status|reload|reset-password
 
 NAME=qwdtt-router
 BIN=/opt/sbin/qwdtt-router
 DATA=/opt/etc/qwdtt-router
+ENVFILE=$DATA/service.env
 PIDFILE=/opt/var/run/qwdtt-router.pid
 LOGDIR=/opt/var/log
 LOG=$LOGDIR/qwdtt-router.log
+
+# A value already present in the environment wins over service.env, so
+# `QWDTT_BIND=<ip>:8787 $0 restart` remains a valid one-shot override.
+QWDTT_BIND_OVERRIDE=$QWDTT_BIND
+if [ -f "$ENVFILE" ]; then
+	# Local admin/installer file (KEY=value). Trusted on this router.
+	# shellcheck disable=SC1090
+	. "$ENVFILE"
+fi
+if [ -n "$QWDTT_BIND_OVERRIDE" ]; then
+	QWDTT_BIND=$QWDTT_BIND_OVERRIDE
+fi
 BIND=${QWDTT_BIND:-127.0.0.1:8787}
 
 rotate_log() {
@@ -46,10 +59,11 @@ start() {
 		echo "$BIN not found" >&2
 		return 1
 	fi
-	# Bind localhost by default; set QWDTT_BIND to a br0 address to reach the UI from LAN.
+	# Bind localhost by default; set QWDTT_BIND in service.env (or the
+	# environment) to a br0 address to reach the UI from LAN.
 	QWDTT_DATA_DIR="$DATA" "$BIN" serve -data-dir "$DATA" -bind "$BIND" >>"$LOG" 2>&1 &
 	echo $! > "$PIDFILE"
-	echo "$NAME started, pid $(cat "$PIDFILE")"
+	echo "$NAME started, pid $(cat "$PIDFILE"), bind $BIND"
 }
 
 stop() {
@@ -78,7 +92,7 @@ stop() {
 
 status() {
 	if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-		echo "$NAME is running, pid $(cat "$PIDFILE")"
+		echo "$NAME is running, pid $(cat "$PIDFILE"), bind $BIND"
 		return 0
 	fi
 	echo "$NAME is not running"
@@ -95,11 +109,33 @@ reload() {
 	return 1
 }
 
+# Drop the Web UI password hash and any leftover hash copies, then restart
+# so the setup screen is shown again. Profiles, routing, DNS and devices stay.
+reset_password() {
+	if [ ! -d "$DATA" ]; then
+		echo "$DATA is missing" >&2
+		return 1
+	fi
+	rm -f "$DATA/auth.json"
+	for f in "$DATA"/auth.json.tmp.*; do
+		[ -f "$f" ] && rm -f "$f"
+	done
+	if [ -d "$DATA/backups" ]; then
+		for f in "$DATA/backups"/auth.json.*; do
+			[ -f "$f" ] && rm -f "$f"
+		done
+	fi
+	echo "$NAME Web UI password hash and sessions cleared (profiles and routing kept)"
+	stop
+	start
+}
+
 case "$1" in
 	start) start ;;
 	stop) stop ;;
 	restart) stop; start ;;
 	status) status ;;
 	reload) reload ;;
-	*) echo "Usage: $0 {start|stop|restart|status|reload}" >&2; exit 1 ;;
+	reset-password) reset_password ;;
+	*) echo "Usage: $0 {start|stop|restart|status|reload|reset-password}" >&2; exit 1 ;;
 esac

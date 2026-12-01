@@ -24,6 +24,16 @@
 
 Живой прогон на KN-1913 и личном qWDTT-сервере — следующий шаг (см. `docs/INSTALL_KEENETIC.md`). OpenWrt — после стабильного запуска на Keenetic.
 
+## Установка на Keenetic (Entware)
+
+На роутере, после Entware:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/samur005/qwdtt-router-client/main/scripts/install-keenetic.sh | sh
+```
+
+Скрипт сам определит архитектуру, поставит последний `.ipk`, пропишет `QWDTT_BIND` в `/opt/etc/qwdtt-router/service.env` (чтобы панель открывалась с LAN после перезагрузки) и выведет URL `http://<br0-ip>:8787`. Подробности, ручная установка и сброс пароля — в [docs/INSTALL_KEENETIC.md](docs/INSTALL_KEENETIC.md).
+
 ## Документация
 
 - [Установка на Keenetic](docs/INSTALL_KEENETIC.md)

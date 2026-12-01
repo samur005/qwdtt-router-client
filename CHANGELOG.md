@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Однострочная установка на Keenetic: `scripts/install-keenetic.sh` (`curl … | sh`).
+- Init `S99qwdtt-router` читает `/opt/etc/qwdtt-router/service.env`, чтобы `QWDTT_BIND` сохранялся после перезагрузки.
+- Сброс пароля Web UI: `/opt/etc/init.d/S99qwdtt-router reset-password` (профили и маршруты не удаляются).
+
 ## 0.3.0 — Этап 3 (KeeneticOS / Entware)
 
 - DNS-менеджер, защита от утечек через `QWDTT_DNS`, domain→ipset (`QWDTT_DOM_VPN` / `QWDTT_DOM_DIRECT`) с TTL и fallback без ipset.
