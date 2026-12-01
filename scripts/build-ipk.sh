@@ -7,11 +7,13 @@
 #   ./debian-binary  ./data.tar.gz  ./control.tar.gz
 # (same layout as packages on https://bin.entware.net/). Inner tarballs use the
 # same format, numeric 0:0 owners, no pax headers, paths starting with ./.
+# Never emit empty control fields (Depends:, Conflicts:, …): Entware opkg
+# on Keenetic segfaults in parseDepends() when the value is empty.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 OUTDIR=${OUTDIR:-/tmp/qwdtt-ipk}
-VERSION=${VERSION:-0.3.1}
+VERSION=${VERSION:-0.3.2}
 PKGVER=${PKGVER:-${VERSION}-1}
 WORKDIR=${WORKDIR:-/tmp/qwdtt-ipk-build}
 
@@ -67,7 +69,16 @@ verify_ipk() {
 
 	echo "--- control.tar.gz ---"
 	tar -tvzf "$_chk/control.tar.gz"
-	tar -xzOf "$_chk/control.tar.gz" ./control | grep -q '^Package: qwdtt-router' || die "$_ipk: control missing Package"
+	_ctl=$WORKDIR/control-extracted
+	tar -xzOf "$_chk/control.tar.gz" ./control > "$_ctl" || die "$_ipk: cannot extract ./control"
+	grep -q '^Package: qwdtt-router' "$_ctl" || die "$_ipk: control missing Package"
+	grep -q '^Installed-Size: [1-9]' "$_ctl" || die "$_ipk: control missing Installed-Size"
+	if grep -E '^[A-Za-z0-9._-]+:[[:space:]]*$' "$_ctl" >/dev/null; then
+		die "$_ipk: control has an empty field (would segfault Entware opkg):\n$(cat "$_ctl")"
+	fi
+	if grep -q '^Depends:[[:space:]]*$' "$_ctl"; then
+		die "$_ipk: empty Depends: would segfault Entware opkg"
+	fi
 	# Pax extended headers would show as type x/g or ./PaxHeaders*
 	if tar -tvzf "$_chk/control.tar.gz" | grep -q 'PaxHeader'; then
 		die "$_ipk: control.tar.gz contains pax headers (opkg may reject them)"
@@ -128,8 +139,21 @@ build_one() {
 	ctrl="$WORKDIR/control-$suffix"
 	rm -rf "$ctrl"
 	mkdir -p "$ctrl"
+	# Installed-Size is the unpacked payload size (same convention as official Entware).
+	installed_size=$(du -sb "$stage" | awk '{print $1}')
+	[ -n "$installed_size" ] && [ "$installed_size" -gt 0 ] || die "could not compute Installed-Size"
 	sed -e "s/@@VERSION@@/$PKGVER/g" -e "s/@@ARCH@@/$entware_arch/g" \
+		-e "s/@@INSTALLED_SIZE@@/$installed_size/g" \
 		"$ROOT/packaging/entware/control.in" > "$ctrl/control"
+	# Entware opkg (including the 2022 mipselsf-k3.4 build) segfaults in
+	# parseDepends()/djb2_hash() when a control field has an empty value,
+	# e.g. a lone "Depends: " line. Refuse to ship such a package.
+	if grep -E '^[A-Za-z0-9._-]+:[[:space:]]*$' "$ctrl/control" >/dev/null; then
+		die "control has an empty field (Entware opkg segfaults on this):\n$(cat "$ctrl/control")"
+	fi
+	if grep -q '@@' "$ctrl/control"; then
+		die "unsubstituted placeholder left in control"
+	fi
 	cp "$ROOT/packaging/entware/conffiles" "$ctrl/conffiles"
 	install -m 0755 "$ROOT/packaging/entware/preinst" "$ctrl/preinst"
 	install -m 0755 "$ROOT/packaging/entware/postinst" "$ctrl/postinst"

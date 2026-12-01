@@ -34,7 +34,7 @@ qwdtt-menu
 - ставит интерактивное меню в `/opt/bin/qwdtt-menu`;
 - сам определяет IPv4 `br0`, записывает `QWDTT_BIND` в `/opt/etc/qwdtt-router/service.env` (если файла ещё нет), запускает сервис и печатает URL панели.
 
-Необязательные переменные: `QWDTT_VERSION=0.3.1`, `QWDTT_BIND=192.168.10.1:8787`, `QWDTT_ARCH=mipsel-3.4_kn`.
+Необязательные переменные: `QWDTT_VERSION=0.3.2`, `QWDTT_BIND=192.168.10.1:8787`, `QWDTT_ARCH=mipsel-3.4_kn`.
 
 Если `curl` нет, скачайте скрипт через `wget` и запустите его как файл (так надёжнее, чем `wget -O- | sh`, если `wget` читает stdin):
 
@@ -73,16 +73,16 @@ iptables-save > /opt/tmp/iptables.before
 Проверка контрольной суммы (BusyBox `sha256sum` не понимает `--ignore-missing`, поэтому проверяйте одну строку своего файла либо кладите рядом только нужный `.ipk`):
 
 ```sh
-grep "  qwdtt-router_0.3.1-1_mipsel-3.4_kn.ipk$" SHA256SUMS | sha256sum -c -
+grep "  qwdtt-router_0.3.2-1_mipsel-3.4_kn.ipk$" SHA256SUMS | sha256sum -c -
 ```
 
 ## 3. Установка
 
 ```sh
-opkg install ./qwdtt-router_0.3.1-1_mipsel-3.4_kn.ipk
+opkg install ./qwdtt-router_0.3.2-1_mipsel-3.4_kn.ipk
 # preinst откажется ставить пакет, если на /opt меньше 32 МиБ или цель не /opt
 # обновление поверх уже установленной версии:
-# opkg install --force-reinstall ./qwdtt-router_0.3.1-1_mipsel-3.4_kn.ipk
+# opkg install --force-reinstall ./qwdtt-router_0.3.2-1_mipsel-3.4_kn.ipk
 ```
 
 Адрес панели задаётся в `/opt/etc/qwdtt-router/service.env` и переживает перезагрузку роутера (init-скрипт подхватывает этот файл при старте). По умолчанию без файла процесс слушает `127.0.0.1:8787`. Чтобы открыть панель с LAN, укажите адрес `br0` (на эталоне KN-1913 это `192.168.10.1`):
@@ -99,7 +99,7 @@ chmod 600 /opt/etc/qwdtt-router/service.env
 
 Разовый запуск без правки файла: `QWDTT_BIND=192.168.10.1:8787 /opt/etc/init.d/S99qwdtt-router restart`. Не слушайте WAN (`eth3`). Откройте `http://192.168.10.1:8787` и задайте пароль панели.
 
-Пакет `v0.3.0` Entware `opkg` отклонял (`Malformed package file`): внешний `.ipk` был собран как Debian `ar`, а не gzip-tar. Используйте **`v0.3.1`** или однострочный установщик / `qwdtt-menu`. В `v0.3.1` уже есть актуальный `S99qwdtt-router` (`service.env`, `reset-password`) и `/opt/bin/qwdtt-menu`.
+Используйте **`v0.3.2`** (или однострочный установщик / `qwdtt-menu`, они берут последний релиз). Кратко по старым пакетам: `v0.3.0` Entware `opkg` отклонял (`Malformed package file`) — внешний `.ipk` был Debian `ar`, а не gzip-tar; `v0.3.1` проходил проверку архива, но `opkg` падал с `Segmentation fault` из-за пустого поля `Depends: ` в `control`.
 
 ## 4. Проверка после запуска
 

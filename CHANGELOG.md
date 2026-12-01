@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Entware `opkg` на Keenetic больше не падает с `Segmentation fault`: из `control` убрана пустая строка `Depends: ` (баг `parseDepends()`/`djb2_hash()` в opkg, см. smartdns/entware). Добавлены `Installed-Size` и `License`, пустые поля в `control` отвергаются при сборке.
+
 ## 0.3.1
 
 - Формат Entware `.ipk` исправлен: внешний архив — gzip-tar (`./debian-binary`, `./data.tar.gz`, `./control.tar.gz`), не Debian `ar`. Пакет `v0.3.0` Entware `opkg` отклонял (`Malformed package file`).

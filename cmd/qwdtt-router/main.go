@@ -22,7 +22,7 @@ import (
 	"github.com/samur005/qwdtt-router-client/internal/store"
 )
 
-const version = "0.3.1"
+const version = "0.3.2"
 
 func main() {
 	defDir := os.Getenv("QWDTT_DATA_DIR")

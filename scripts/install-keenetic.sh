@@ -5,7 +5,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/samur005/qwdtt-router-client/main/scripts/install-keenetic.sh | sh
 #
 # Optional environment:
-#   QWDTT_VERSION   tag or semver (e.g. 0.3.1 or v0.3.1); default: latest GitHub release
+#   QWDTT_VERSION   tag or semver (e.g. 0.3.2 or v0.3.2); default: latest GitHub release
 #   QWDTT_BIND      persist as /opt/etc/qwdtt-router/service.env (e.g. 192.168.10.1:8787)
 #   QWDTT_ARCH      override detected Entware arch (mipsel-3.4_kn, armv7-3.2, aarch64-3.10)
 #   QWDTT_REPO      GitHub repo (default samur005/qwdtt-router-client)
@@ -154,7 +154,7 @@ install_qwdtt_router() {
 			fi
 		fi
 		if [ -z "$tag" ]; then
-			tag=v0.3.1
+			tag=v0.3.2
 			log "could not detect the latest release; falling back to $tag (set QWDTT_VERSION to override)"
 		fi
 	fi
@@ -163,7 +163,7 @@ install_qwdtt_router() {
 	case "$tag" in
 		v[0-9]*) ;;
 		[0-9]*) tag=v$tag ;;
-		*) die "refusing unexpected version value: $tag (set QWDTT_VERSION=0.3.1)" ;;
+		*) die "refusing unexpected version value: $tag (set QWDTT_VERSION=0.3.2)" ;;
 	esac
 	VER=${tag#v}
 	case "$VER" in

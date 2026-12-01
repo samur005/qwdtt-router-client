@@ -1,11 +1,12 @@
 Package: qwdtt-router
 Version: @@VERSION@@
-Depends: 
 Section: net
 Architecture: @@ARCH@@
 Priority: optional
 Maintainer: samur005 <samur_005@mail.ru>
 Source: https://github.com/samur005/qwdtt-router-client
+License: GPL-3.0-or-later
+Installed-Size: @@INSTALLED_SIZE@@
 Description: qWDTT router client for KeeneticOS (Entware)
  A Keenetic-first qWDTT / WDTT client with a local Web UI on port 8787.
  Installs only under /opt. Does not modify the main default route.
